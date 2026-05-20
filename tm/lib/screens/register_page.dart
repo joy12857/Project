@@ -1,3 +1,5 @@
+// lib/screens/register_page.dart
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -17,10 +19,29 @@ class _RegisterPageState extends State<RegisterPage> {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
+  final confirmPasswordController =
+      TextEditingController();
+
+  bool isLoading = false;
+
+  bool hidePassword = true;
+  bool hideConfirmPassword = true;
+
   Future register() async {
 
+    if(isLoading) return;
+
+    setState(() {
+      isLoading = true;
+    });
+
     String email = emailController.text.trim();
-    String password = passwordController.text.trim();
+
+    String password =
+        passwordController.text.trim();
+
+    String confirmPassword =
+        confirmPasswordController.text.trim();
 
     RegExp emailRegex = RegExp(
       r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
@@ -32,11 +53,18 @@ class _RegisterPageState extends State<RegisterPage> {
 
     if(nameController.text.isEmpty ||
         email.isEmpty ||
-        password.isEmpty) {
+        password.isEmpty ||
+        confirmPassword.isEmpty) {
+
+      setState(() {
+        isLoading = false;
+      });
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("All fields are required"),
+          content: Text(
+            "All fields are required",
+          ),
         ),
       );
 
@@ -45,9 +73,15 @@ class _RegisterPageState extends State<RegisterPage> {
 
     if(!emailRegex.hasMatch(email)) {
 
+      setState(() {
+        isLoading = false;
+      });
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Invalid Email Format"),
+          content: Text(
+            "Invalid Email",
+          ),
         ),
       );
 
@@ -56,10 +90,31 @@ class _RegisterPageState extends State<RegisterPage> {
 
     if(!passwordRegex.hasMatch(password)) {
 
+      setState(() {
+        isLoading = false;
+      });
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            "Password needs uppercase, lowercase and number",
+            "Password must contain uppercase, lowercase and number",
+          ),
+        ),
+      );
+
+      return;
+    }
+
+    if(password != confirmPassword) {
+
+      setState(() {
+        isLoading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Passwords do not match",
           ),
         ),
       );
@@ -69,16 +124,47 @@ class _RegisterPageState extends State<RegisterPage> {
 
     try {
 
-      await supabase.auth.signUp(
+      final existingUsers = await supabase
+          .from('users')
+          .select()
+          .eq('email', email);
 
+      if(existingUsers.isNotEmpty){
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              "Email already registered",
+            ),
+          ),
+        );
+
+        setState(() {
+          isLoading = false;
+        });
+
+        return;
+      }
+
+      await supabase.auth.signUp(
         email: email,
         password: password,
       );
 
+      await supabase.from('users').insert({
+
+        'name': nameController.text,
+        'email': email,
+      });
+
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            "Registration Successful. Verify Email.",
+            "Verification Email Sent",
           ),
         ),
       );
@@ -87,14 +173,39 @@ class _RegisterPageState extends State<RegisterPage> {
 
     } catch (e) {
 
+      if (!mounted) return;
+
+      String error = e.toString();
+
+      if(error.contains("rate limit")) {
+
+        error =
+            "Email limit exceeded. Wait a few minutes.";
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            e.toString(),
-          ),
+          content: Text(error),
         ),
       );
     }
+
+    if (!mounted) return;
+
+    setState(() {
+      isLoading = false;
+    });
+  }
+
+  @override
+  void dispose() {
+
+    nameController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
+
+    super.dispose();
   }
 
   @override
@@ -129,7 +240,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 padding: const EdgeInsets.all(25),
 
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.12),
+                  color: Colors.white.withValues(alpha: 0.12),
 
                   borderRadius:
                       BorderRadius.circular(25),
@@ -178,7 +289,58 @@ class _RegisterPageState extends State<RegisterPage> {
                       controller: passwordController,
                       hint: "Password",
                       icon: Icons.lock,
-                      obscure: true,
+                      obscure: hidePassword,
+
+                      suffixIcon: IconButton(
+
+                        icon: Icon(
+                          hidePassword
+                              ? Icons.visibility
+                              : Icons.visibility_off,
+                          color: Colors.white,
+                        ),
+
+                        onPressed: () {
+
+                          setState(() {
+                            hidePassword =
+                                !hidePassword;
+                          });
+                        },
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    buildField(
+                      controller:
+                          confirmPasswordController,
+
+                      hint: "Confirm Password",
+
+                      icon: Icons.lock_outline,
+
+                      obscure: hideConfirmPassword,
+
+                      suffixIcon: IconButton(
+
+                        icon: Icon(
+                          hideConfirmPassword
+                              ? Icons.visibility
+                              : Icons.visibility_off,
+
+                          color: Colors.white,
+                        ),
+
+                        onPressed: () {
+
+                          setState(() {
+
+                            hideConfirmPassword =
+                                !hideConfirmPassword;
+                          });
+                        },
+                      ),
                     ),
 
                     const SizedBox(height: 30),
@@ -203,14 +365,18 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                         ),
 
-                        child: const Text(
-                          "Register",
+                        child: isLoading
+                            ? const CircularProgressIndicator(
+                                color: Colors.indigo,
+                              )
+                            : const Text(
+                                "Register",
 
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                       ),
                     ),
                   ],
@@ -228,11 +394,15 @@ class _RegisterPageState extends State<RegisterPage> {
     required TextEditingController controller,
     required String hint,
     required IconData icon,
+
     bool obscure = false,
+
+    Widget? suffixIcon,
 
   }) {
 
     return TextField(
+
       controller: controller,
       obscureText: obscure,
 
@@ -243,6 +413,7 @@ class _RegisterPageState extends State<RegisterPage> {
       decoration: InputDecoration(
 
         hintText: hint,
+
         hintStyle: const TextStyle(
           color: Colors.white70,
         ),
@@ -252,8 +423,12 @@ class _RegisterPageState extends State<RegisterPage> {
           color: Colors.white,
         ),
 
+        suffixIcon: suffixIcon,
+
         filled: true,
-        fillColor: Colors.white.withOpacity(0.2),
+
+        fillColor:
+            Colors.white.withValues(alpha: 0.2),
 
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),

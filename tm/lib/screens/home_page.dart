@@ -41,6 +41,7 @@ class _HomePageState extends State<HomePage> {
         .select()
         .eq('email', widget.userEmail)
         .single();
+        
 
     if (!mounted) return;
 

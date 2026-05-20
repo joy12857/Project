@@ -23,6 +23,8 @@ class _LoginPageState extends State<LoginPage>
 
   bool isLoading = false;
 
+  bool hidePassword = true;
+
   @override
   void initState() {
     super.initState();
@@ -143,7 +145,7 @@ class _LoginPageState extends State<LoginPage>
           gradient: LinearGradient(
 
             colors: [
-              Color.fromARGB(255, 119, 163, 125),
+              Color.fromARGB(255, 121, 214, 158),
               Color(0xff8E2DE2),
             ],
 
@@ -199,7 +201,7 @@ class _LoginPageState extends State<LoginPage>
                     const SizedBox(height: 20),
 
                     const Text(
-                      "TM Task Manager",
+                      "TASK MANAGER",
 
                       style: TextStyle(
                         fontSize: 30,
@@ -220,6 +222,7 @@ class _LoginPageState extends State<LoginPage>
                       decoration: InputDecoration(
 
                         hintText: "Email",
+
                         hintStyle: const TextStyle(
                           color: Colors.white70,
                         ),
@@ -230,6 +233,7 @@ class _LoginPageState extends State<LoginPage>
                         ),
 
                         filled: true,
+
                         fillColor:
                             Colors.white.withValues(alpha: 0.2),
 
@@ -246,7 +250,7 @@ class _LoginPageState extends State<LoginPage>
 
                     TextField(
                       controller: passwordController,
-                      obscureText: true,
+                      obscureText: hidePassword,
 
                       style: const TextStyle(
                         color: Colors.white,
@@ -255,6 +259,7 @@ class _LoginPageState extends State<LoginPage>
                       decoration: InputDecoration(
 
                         hintText: "Password",
+
                         hintStyle: const TextStyle(
                           color: Colors.white70,
                         ),
@@ -264,7 +269,27 @@ class _LoginPageState extends State<LoginPage>
                           color: Colors.white,
                         ),
 
+                        suffixIcon: IconButton(
+
+                          icon: Icon(
+                            hidePassword
+                                ? Icons.visibility
+                                : Icons.visibility_off,
+
+                            color: Colors.white,
+                          ),
+
+                          onPressed: () {
+
+                            setState(() {
+                              hidePassword =
+                                  !hidePassword;
+                            });
+                          },
+                        ),
+
                         filled: true,
+
                         fillColor:
                             Colors.white.withValues(alpha: 0.2),
 
